@@ -201,8 +201,10 @@ input[type=file]::file-selector-button { font: inherit; color: var(--text); back
 .candidate { display: flex; justify-content: space-between; align-items: center; gap: .7rem; padding: .7rem 0 0; }
 .skill-search-output:has(.skill-search-results:empty):has([role=status]:empty) { display: none; }
 .skill-search-results { max-height: min(44dvh, 28rem); overflow-y: auto; margin-top: .4rem; }
-.skill-search-match { border-top: 1px solid var(--line); padding: .55rem .15rem; }
+.skill-search-match { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .55rem; border-top: 1px solid var(--line); padding: .55rem .15rem; }
 .skill-search-match summary { width: 100%; }
+.skill-search-track { white-space: nowrap; }
+#skill-search-tracking-status:empty { display: none; }
 .skill-search-name { color: var(--text); font-weight: 600; margin-inline-end: .55rem; }
 .skill-search-match .metric { margin-inline-end: .55rem; }
 .skill-search-hits { padding: .35rem 0 .1rem .9rem; }
@@ -376,6 +378,7 @@ footer a { text-decoration-color: #79614b; }
       <div class="dialog-actions"><button type="submit" class="button primary">搜索武器</button></div>
       <div class="skill-search-output">
         <p id="skill-search-status" class="muted" role="status"></p>
+        <p id="skill-search-tracking-status" class="muted" role="status"></p>
         <div id="skill-search-results" class="skill-search-results" aria-label="命中武器"></div>
       </div>
     </form>
@@ -2119,12 +2122,51 @@ const selectedSkillSearchAttributes = setupSkillSearchScope("element", ELEMENTS,
 
 function clearSkillSearch() {
   $("skill-search-status").textContent = "";
+  $("skill-search-tracking-status").textContent = "";
   $("skill-search-results").replaceChildren();
   error($("skill-search-form"));
 }
 
-function skillSearchMatch(match) {
-  const details = element("details", undefined, "skill-search-match");
+function skillSearchTrackingControl(match, goal) {
+  const { kind, element: attribute } = match;
+  const findWeapon = save => save.weapons.find(weapon => weapon.kind === kind && weapon.element === attribute);
+  const existing = findWeapon(activeSave());
+  const hasGoal = existing?.goals.includes(goal);
+  let label = "添加追踪";
+  if (existing?.tracked) label = hasGoal ? "已追踪" : "追加目标";
+  else if (existing) label = hasGoal ? "恢复追踪" : "添加并恢复";
+  const name = weaponLabel(existing ?? match);
+  const button = action(label, () => {
+    const save = activeSave();
+    const current = findWeapon(save);
+    if (current?.tracked && current.goals.includes(goal)) return;
+
+    const weapon = current
+      ? { ...current, tracked: true, goals: [...new Set([...current.goals, goal])] }
+      : { id: crypto.randomUUID(), kind, element: attribute, name: "", tracked: true, goals: [goal] };
+    const weapons = current
+      ? save.weapons.map(item => item === current ? weapon : item)
+      : [...save.weapons, weapon];
+    const saves = state.saves.map(item => item === save ? { ...save, weapons } : item);
+    const form = $("skill-search-form");
+    if (!commit("", { ...state, saves })) {
+      error(form, "无法保存追踪目标。请检查浏览器存储后重试。");
+      return;
+    }
+    error(form);
+    button.textContent = "已追踪";
+    button.setAttribute("aria-label", "已追踪：" + name);
+    button.disabled = true;
+    $("skill-search-tracking-status").textContent = name + " 已追踪：" + goalName(goal);
+  }, "button compact skill-search-track");
+  button.setAttribute("aria-label", label + "：" + name);
+  button.disabled = label === "已追踪";
+  return button;
+}
+
+function skillSearchMatch(match, goal) {
+  const row = element("div", undefined, "skill-search-match");
+  const details = element("details");
   const first = match.hits[0];
   const summary = element("summary");
   summary.append(
@@ -2146,7 +2188,8 @@ function skillSearchMatch(match) {
     }
     details.append(hits);
   });
-  return details;
+  row.append(details, skillSearchTrackingControl(match, goal));
+  return row;
 }
 
 $("skill-search-open").addEventListener("click", () => {
@@ -2181,7 +2224,7 @@ $("skill-search-form").addEventListener("submit", event => {
   const matches = searchWeaponSkills(save.seed, counter, count, goal, weapons, attributes);
   $("skill-search-status").textContent = "从计数器 " + format(counter) + " 往后查 " + format(count) +
     " 次，找到 " + format(matches.length) + " 种武器与属性组合。";
-  $("skill-search-results").replaceChildren(...matches.map(skillSearchMatch));
+  $("skill-search-results").replaceChildren(...matches.map(match => skillSearchMatch(match, goal)));
 });
 
 $("view-options").addEventListener("click", () => {
