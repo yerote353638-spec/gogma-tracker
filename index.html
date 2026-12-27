@@ -384,7 +384,8 @@ footer a { text-decoration-color: #79614b; }
     <form id="save-form" class="dialog-body">
       <div class="panel-head"><h2 id="save-title">设置存档</h2><button class="close" type="button" data-close aria-label="关闭">×</button></div>
       <label>存档名称<input id="save-name" maxlength="40" placeholder="例如 主存档"></label>
-      <label>基准 seed<input id="seed" inputmode="numeric" autocomplete="off" required placeholder="输入你的基准 seed"></label>
+      <label>基准 seed<input id="seed" inputmode="numeric" autocomplete="off" required aria-describedby="seed-help" placeholder="输入你的基准 seed"></label>
+      <p id="seed-help" class="muted">不知道基准 Seed？请前往 <a href="https://apeshinzo78.github.io/GogmaSeedFinder/#search" target="_blank" rel="noopener noreferrer">GogmaSeedFinder 搜索</a>，找到后填回这里。</p>
       <label>当前技能计数器<input id="save-counter" inputmode="numeric" autocomplete="off" placeholder="未知时留空"></label>
       <p class="muted">如果已确认从第 0 位开始，请输入 0。未知计数器可用连续实测词条反查。</p>
       <p class="error" data-error hidden></p>
